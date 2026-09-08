@@ -1,0 +1,88 @@
+# 云服务器部署：不依赖本机 Kafka，业务同步调 Agent
+# 用法：docker compose -f docker-compose.cloud.yml up -d --build
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: oraleval-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-oraleval}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-oraleval}
+      TZ: Asia/Shanghai
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./business-service/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./business-service/src/main/resources/data.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-oraleval}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7
+    container_name: oraleval-redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  agent-service:
+    build: ./agent-service
+    container_name: oraleval-agent
+    environment:
+      AGENT_MOCK: ${AGENT_MOCK:-1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+    ports:
+      - "8090:8090"
+
+  business-service:
+    build: ./business-service
+    container_name: oraleval-business
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      agent-service:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/oraleval?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-oraleval}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      APP_JWT_SECRET: ${JWT_SECRET:-oraleval-hub-dev-secret-change-me-32chars}
+      APP_AGENT_BASE_URL: http://agent-service:8090
+      APP_EVAL_ASYNC: "false"
+      SPRING_AUTOCONFIGURE_EXCLUDE: org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+      SPRING_SQL_INIT_MODE: never
+    ports:
+      - "8080:8080"
+
+  gateway-service:
+    build: ./gateway-service
+    container_name: oraleval-gateway
+    depends_on:
+      - business-service
+    environment:
+      BUSINESS_URI: http://business-service:8080
+    ports:
+      - "8088:8088"
+
+  web:
+    build: ./web
+    container_name: oraleval-web
+    depends_on:
+      - gateway-service
+      - business-service
+    ports:
+      - "5173:80"
+
+volumes:
+  mysql_data:

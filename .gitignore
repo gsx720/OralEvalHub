@@ -1,0 +1,44 @@
+### IDE ###
+.idea/
+*.iml
+.vscode/
+out/
+bin/
+
+### Java ###
+business-service/target/
+gateway-service/target/
+*.class
+*.jar
+*.war
+
+### Python ###
+agent-service/.venv/
+.venv/
+venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+agent-service/.api_keys.json
+**/.api_keys.json
+
+### Agent data (runtime) ###
+agent-service/few_shot/chroma_db/
+**/chroma_db/
+agent-service/few_shot/uploads/
+**/uploads/
+!agent-service/few_shot/.gitkeep
+
+### Node ###
+web/node_modules/
+web/dist/
+
+### Env / logs ###
+.env
+*.log
+logs/
+
+### OS ###
+.DS_Store
+Thumbs.db
