@@ -1,0 +1,94 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+  # HTTP 短请求线程：与评分长 IO 线程池分离
+  tomcat:
+    threads:
+      max: 50
+      min-spare: 5
+
+spring:
+  application:
+    name: business-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3307/oraleval?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:oraleval}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      # 约覆盖 Tomcat + eval 并发写库峰值，避免连接不够
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 3000
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:127.0.0.1}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+      schema-locations: classpath:schema.sql
+      data-locations: classpath:data.sql
+      continue-on-error: true
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092}
+    consumer:
+      group-id: oraleval-business
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+    listener:
+      # 多分区时并行拉取；真正调 Agent 仍在 evalExecutor
+      concurrency: 2
+      ack-mode: manual_immediate
+
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+
+
+app:
+  jwt-secret: ${APP_JWT_SECRET:oraleval-hub-dev-secret-change-me-32chars}
+  jwt-expire-hours: 72
+  agent-base-url: ${APP_AGENT_BASE_URL:http://127.0.0.1:8090}
+  kafka-eval-topic: ${APP_KAFKA_EVAL_TOPIC:eval.requests}
+  # true=走 Kafka 异步评分；local 配置会设为 false（本地线程池异步调 Agent）
+  eval-async: ${APP_EVAL_ASYNC:true}
+  use-redis-lock: ${APP_USE_REDIS_LOCK:true}
+  # 评分线程池：max 不超过 Agent MAX_CONCURRENT_SCORING(默认10)
+  eval-pool:
+    core-pool-size: ${APP_EVAL_POOL_CORE:4}
+    max-pool-size: ${APP_EVAL_POOL_MAX:8}
+    queue-capacity: ${APP_EVAL_POOL_QUEUE:100}
+    keep-alive-seconds: 60
+    thread-name-prefix: eval-
+  agent-degrade-open: ${APP_AGENT_DEGRADE_OPEN:true}
+  agent-connect-timeout-ms: 3000
+  agent-read-timeout-ms: 120000
+  agent-http-max-attempts: 2
+  eval-max-retry: 3
+  queued-timeout-seconds: 120
+  evaluating-timeout-seconds: 300
+  compensation-interval-ms: 30000
+
+logging:
+  level:
+    com.oraleval.hub: INFO
