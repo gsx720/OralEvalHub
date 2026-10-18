@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.oraleval.hub.mapper.OrderRecordMapper">
+
+    <!-- 联合查询：订单 + 套餐名称/编码 -->
+    <select id="selectMineWithPackage" resultType="com.oraleval.hub.web.dto.OrderWithPackageVO">
+        SELECT o.id,
+               o.order_no     AS orderNo,
+               o.user_id      AS userId,
+               o.package_id   AS packageId,
+               p.name         AS packageName,
+               p.code         AS packageCode,
+               o.quota_amount AS quotaAmount,
+               o.amount_cent  AS amountCent,
+               o.status,
+               o.created_at   AS createdAt,
+               o.paid_at      AS paidAt
+        FROM t_order o
+                 INNER JOIN t_package p ON o.package_id = p.id
+        WHERE o.user_id = #{userId}
+        ORDER BY o.id DESC
+    </select>
+</mapper>
