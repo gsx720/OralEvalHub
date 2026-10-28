@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.oraleval.hub.mapper.EvalSessionMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="s.id" keyColumn="id">
+        INSERT INTO ${table} (
+            session_no, user_id, topic_title, status,
+            part1_text, part2_text, part3_text,
+            overall_score, report_json, retry_count, last_error,
+            created_at, updated_at, finished_at
+        ) VALUES (
+            #{s.sessionNo}, #{s.userId}, #{s.topicTitle}, #{s.status},
+            #{s.part1Text}, #{s.part2Text}, #{s.part3Text},
+            #{s.overallScore}, #{s.reportJson},
+            COALESCE(#{s.retryCount}, 0), #{s.lastError},
+            #{s.createdAt}, #{s.updatedAt}, #{s.finishedAt}
+        )
+    </insert>
+
+    <select id="selectByIdForUser" resultType="com.oraleval.hub.domain.EvalSession">
+        SELECT id,
+               session_no   AS sessionNo,
+               user_id      AS userId,
+               topic_title  AS topicTitle,
+               status,
+               part1_text   AS part1Text,
+               part2_text   AS part2Text,
+               part3_text   AS part3Text,
+               overall_score AS overallScore,
+               report_json  AS reportJson,
+               retry_count  AS retryCount,
+               last_error   AS lastError,
+               created_at   AS createdAt,
+               updated_at   AS updatedAt,
+               finished_at  AS finishedAt
+        FROM ${table}
+        WHERE id = #{id} AND user_id = #{userId}
+    </select>
+
+    <update id="updateById">
+        UPDATE ${table}
+        SET session_no    = #{s.sessionNo},
+            user_id       = #{s.userId},
+            topic_title   = #{s.topicTitle},
+            status        = #{s.status},
+            part1_text    = #{s.part1Text},
+            part2_text    = #{s.part2Text},
+            part3_text    = #{s.part3Text},
+            overall_score = #{s.overallScore},
+            report_json   = #{s.reportJson},
+            retry_count   = COALESCE(#{s.retryCount}, 0),
+            last_error    = #{s.lastError},
+            created_at    = #{s.createdAt},
+            updated_at    = #{s.updatedAt},
+            finished_at   = #{s.finishedAt}
+        WHERE id = #{s.id} AND user_id = #{s.userId}
+    </update>
+
+    <update id="updateByIdIfStatus">
+        UPDATE ${table}
+        SET session_no    = #{s.sessionNo},
+            user_id       = #{s.userId},
+            topic_title   = #{s.topicTitle},
+            status        = #{s.status},
+            part1_text    = #{s.part1Text},
+            part2_text    = #{s.part2Text},
+            part3_text    = #{s.part3Text},
+            overall_score = #{s.overallScore},
+            report_json   = #{s.reportJson},
+            retry_count   = COALESCE(#{s.retryCount}, 0),
+            last_error    = #{s.lastError},
+            created_at    = #{s.createdAt},
+            updated_at    = #{s.updatedAt},
+            finished_at   = #{s.finishedAt}
+        WHERE id = #{s.id} AND user_id = #{s.userId} AND status = #{expectedStatus}
+    </update>
+
+    <select id="listByUser" resultType="com.oraleval.hub.domain.EvalSession">
+        SELECT id,
+               session_no   AS sessionNo,
+               user_id      AS userId,
+               topic_title  AS topicTitle,
+               status,
+               part1_text   AS part1Text,
+               part2_text   AS part2Text,
+               part3_text   AS part3Text,
+               overall_score AS overallScore,
+               report_json  AS reportJson,
+               retry_count  AS retryCount,
+               last_error   AS lastError,
+               created_at   AS createdAt,
+               updated_at   AS updatedAt,
+               finished_at  AS finishedAt
+        FROM ${table}
+        WHERE user_id = #{userId}
+        ORDER BY id DESC
+    </select>
+
+    <select id="listMineWithUser" resultType="com.oraleval.hub.web.dto.EvalSessionWithUserVO">
+        SELECT s.id,
+               s.session_no    AS sessionNo,
+               s.user_id       AS userId,
+               u.display_name  AS displayName,
+               s.topic_title   AS topicTitle,
+               s.status,
+               s.overall_score AS overallScore,
+               s.created_at    AS createdAt,
+               s.finished_at   AS finishedAt
+        FROM ${table} s
+                 INNER JOIN t_user u ON s.user_id = u.id
+        WHERE s.user_id = #{userId}
+        ORDER BY s.id DESC
+    </select>
+
+    <select id="listStuck" resultType="com.oraleval.hub.domain.EvalSession">
+        SELECT id,
+               session_no   AS sessionNo,
+               user_id      AS userId,
+               topic_title  AS topicTitle,
+               status,
+               part1_text   AS part1Text,
+               part2_text   AS part2Text,
+               part3_text   AS part3Text,
+               overall_score AS overallScore,
+               report_json  AS reportJson,
+               retry_count  AS retryCount,
+               last_error   AS lastError,
+               created_at   AS createdAt,
+               updated_at   AS updatedAt,
+               finished_at  AS finishedAt
+        FROM ${table}
+        WHERE status = #{status}
+          AND updated_at &lt;= #{before}
+        ORDER BY id ASC
+        LIMIT #{limit}
+    </select>
+</mapper>
